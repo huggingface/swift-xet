@@ -18,7 +18,7 @@ that use Xet storage.
 
 ## Requirements
 
-- Swift 6.0+ / Xcode 16+
+- Swift 6.1+ / Xcode 16.3+
 - macOS 13+ / iOS 15+ / tvOS 15+ / watchOS 8+ / visionOS / Linux
 
 ## Installation
