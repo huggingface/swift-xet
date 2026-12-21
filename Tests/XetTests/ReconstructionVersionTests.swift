@@ -49,7 +49,7 @@ struct ReconstructionVersionTests {
     @Test func missingFileThrowsAfterTryingBothVersions() async throws {
         try await withVersionFixture(fileExists: false) { downloader, requests in
             for attempt in 1 ... 2 {
-                let error = await downloaderError {
+                let error = await #expect(throws: XetDownloaderError.self) {
                     _ = try await downloader.data(for: Self.fileID)
                 }
                 #expect(error?.code == .reconstructionRequestFailed)
@@ -63,7 +63,7 @@ struct ReconstructionVersionTests {
 
     @Test func otherV2ErrorsDontFallBack() async throws {
         try await withVersionFixture(v2Status: .internalServerError) { downloader, requests in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .reconstructionRequestFailed)
@@ -72,20 +72,6 @@ struct ReconstructionVersionTests {
             #expect(requests.count(for: "/v2/reconstructions/\(Self.fileID)") == 3)
             #expect(requests.count(for: "/v1/reconstructions/\(Self.fileID)") == 0)
         }
-    }
-
-    /// Returns the `XetDownloaderError` that `body` throws,
-    /// and records an issue if it throws another error or none.
-    private func downloaderError(_ body: () async throws -> Void) async -> XetDownloaderError? {
-        do {
-            try await body()
-            Issue.record("Expected a XetDownloaderError, but nothing was thrown")
-        } catch let error as XetDownloaderError {
-            return error
-        } catch {
-            Issue.record("Expected a XetDownloaderError, but \(error) was thrown")
-        }
-        return nil
     }
 }
 

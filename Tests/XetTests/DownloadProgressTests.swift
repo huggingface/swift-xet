@@ -142,7 +142,7 @@ struct DownloadProgressTests {
 
     @Test func failedFetchReportsStatusCodeAndURL() async throws {
         try await withFixture(failingBAttempts: .max, bFailureStatus: .forbidden) { downloader, requests in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .fetchFailed)
@@ -176,7 +176,7 @@ struct DownloadProgressTests {
 
     @Test func exhaustedRetriesReportLastFailure() async throws {
         try await withFixture(failingBAttempts: .max) { downloader, requests in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .fetchFailed)
@@ -197,7 +197,7 @@ struct DownloadProgressTests {
 
     @Test func invalidChunkHeaderThrowsInvalidChunkData() async throws {
         try await withFixture(corruption: .header) { downloader, _ in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .invalidChunkData)
@@ -207,7 +207,7 @@ struct DownloadProgressTests {
 
     @Test func invalidLZ4PayloadThrowsInvalidChunkData() async throws {
         try await withFixture(corruption: .lz4Payload) { downloader, _ in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .invalidChunkData)
@@ -215,26 +215,9 @@ struct DownloadProgressTests {
         }
     }
 
-    /// Returns the `XetDownloaderError` that `body` throws,
-    /// and records an issue if it throws another error or none.
-    ///
-    /// Swift 6.0's `#expect(throws:)` doesn't return the error,
-    /// so the tests that inspect it use this instead.
-    private func downloaderError(_ body: () async throws -> Void) async -> XetDownloaderError? {
-        do {
-            try await body()
-            Issue.record("Expected a XetDownloaderError, but nothing was thrown")
-        } catch let error as XetDownloaderError {
-            return error
-        } catch {
-            Issue.record("Expected a XetDownloaderError, but \(error) was thrown")
-        }
-        return nil
-    }
-
     @Test func unreachableCASThrowsTransportFailed() async throws {
         try await withFixture(unreachable: .cas) { downloader, _ in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .transportFailed)
@@ -245,7 +228,7 @@ struct DownloadProgressTests {
 
     @Test func unreachableXorbHostThrowsTransportFailed() async throws {
         try await withFixture(unreachable: .xorbs) { downloader, _ in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .transportFailed)
@@ -256,7 +239,7 @@ struct DownloadProgressTests {
 
     @Test func droppedXorbConnectionThrowsTransportFailed() async throws {
         try await withFixture(dropsXorbConnection: true) { downloader, requests in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .transportFailed)
@@ -293,7 +276,7 @@ struct DownloadProgressTests {
             let original = Data("previous download".utf8)
             try original.write(to: destination)
 
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 try await downloader.download(Self.fileID, to: destination)
             }
             #expect(error?.code == .invalidReconstruction)
@@ -607,7 +590,7 @@ struct DownloadProgressTests {
             outputDirectory: directory,
             ignoresRangeOnRetry: true
         ) { downloader, requests in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 try await downloader.download(Self.fileID, to: destination)
             }
             #expect(error?.code == .fetchFailed)
@@ -724,7 +707,7 @@ struct DownloadProgressTests {
 
     @Test func refusedFreshURLFailsTheFetch() async throws {
         try await withFixture(refusedFetchURLReconstructions: 2) { downloader, requests in
-            let error = await downloaderError {
+            let error = await #expect(throws: XetDownloaderError.self) {
                 _ = try await downloader.data(for: Self.fileID)
             }
             #expect(error?.code == .fetchFailed)
