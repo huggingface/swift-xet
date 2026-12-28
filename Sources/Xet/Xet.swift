@@ -1732,7 +1732,8 @@ extension XetDownloader {
         ) async throws -> ConnectionInfo {
             var request = URLRequest(url: key.refreshURL)
             request.httpMethod = "GET"
-            request.cachePolicy = .reloadIgnoringLocalCacheData
+            // The answer has an access token, even when the request has none.
+            request.keepOutOfURLCache()
             if let hubToken = key.hubToken {
                 request.setValue("Bearer \(hubToken)", forHTTPHeaderField: "Authorization")
             }
