@@ -113,6 +113,8 @@ struct CASClient: Sendable {
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        // The answer has presigned URLs.
+        request.keepOutOfURLCache()
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         if let byteRange, !byteRange.isEmpty {
             request.setValue(byteRange.httpRangeHeaderValue, forHTTPHeaderField: "Range")
