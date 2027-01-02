@@ -75,4 +75,32 @@ struct XorbResponseTests {
             #expect(output == Data("AAAA".utf8))
         }
     }
+
+    @Test func fullObjectResponseAtNonzeroStartFailsBeforeDeliveringAChunk() async throws {
+        // A 200 body is the whole object. Decoding it as if it started at byte 13
+        // would treat the first chunk as the second.
+        let xorb = headerAndToken + "AAAA".utf8 + headerAndToken + "BBBB".utf8
+        let response = HTTPClientResponse(
+            status: .ok,
+            body: .bytes(ByteBuffer(bytes: xorb))
+        )
+        try await Xet.withDownloader(refreshURL: url) { downloader in
+            var output = Data()
+            do {
+                try await downloader.decodeXorbResponse(
+                    response,
+                    url: url,
+                    requestedStart: 13,
+                    continuing: false
+                ) { _, chunk, _ in
+                    output.append(contentsOf: chunk)
+                }
+                Issue.record("Accepted a full-object response for a range that starts at byte 13")
+            } catch let error as XetDownloaderError {
+                #expect(error.code == .fetchFailed)
+                #expect(error.statusCode == 200)
+            }
+            #expect(output.isEmpty)
+        }
+    }
 }

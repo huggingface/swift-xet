@@ -889,8 +889,9 @@ public final class XetDownloader: @unchecked Sendable {
     /// handing each decoded chunk to `sink` with its ordinal within the response
     /// and its encoded length, header included.
     ///
-    /// When `continuing`, the request asks for part of the signed range,
-    /// so only a partial content response starts at the requested chunk.
+    /// When `continuing`, or when the request starts after the first byte,
+    /// only a partial content response starts at the requested chunk.
+    /// A 200 response is the whole object.
     private func fetchXorbChunksOnce(
         request: URLRequest,
         byteRange: ClosedRange<UInt64>,
@@ -933,10 +934,12 @@ public final class XetDownloader: @unchecked Sendable {
         sink: (_ ordinal: Int, _ chunk: UnsafeRawBufferPointer, _ encodedLength: Int) throws -> Void
     ) async throws {
         let statusCode = Int(response.status.code)
-        guard (200 ..< 300).contains(statusCode), !continuing || statusCode == 206 else {
+        // The decoder assigns chunk ordinals relative to the first requested byte.
+        // A 200 body starts at byte 0, so a request that starts later needs 206.
+        let needsPartialContent = continuing || requestedStart != 0
+        guard (200 ..< 300).contains(statusCode), !needsPartialContent || statusCode == 206 else {
             throw XetDownloaderError.fetchFailed(statusCode: statusCode, url: url)
         }
-        // The decoder assigns chunk ordinals relative to the first requested byte.
         if statusCode == 206, let contentRange = response.headers.first(name: "Content-Range"),
             let start = Self.firstBytePosition(in: contentRange), start != requestedStart
         {

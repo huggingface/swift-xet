@@ -1004,6 +1004,7 @@ private final class FixtureHandler: ChannelInboundHandler, Sendable {
         }
         let base = "http://127.0.0.1:\(context.channel.localAddress!.port!)"
         var status = HTTPResponseStatus.ok
+        var contentRange: String?
         let body: Data
         if path == "/token", attempt <= failingTokenAttempts {
             status = .tooManyRequests
@@ -1061,14 +1062,27 @@ private final class FixtureHandler: ChannelInboundHandler, Sendable {
             case nil:
                 body = Data([0, 4, 0, 0, 0, 4, 0, 0]) + Data((path == "/a" ? "aaaa" : "BBBB").utf8)
             }
+            // A refreshed URL signs a range that starts after byte 0.
+            // Honor that Range with 206; a 200 body would be the whole object.
+            if let range = request.headers.first(name: "Range") {
+                let bounds = range.dropFirst("bytes=".count).split(separator: "-")
+                if bounds.count == 2, let start = Int(bounds[0]), start > 0, let end = Int(bounds[1]) {
+                    status = .partialContent
+                    contentRange = "bytes \(start)-\(end)/*"
+                }
+            }
         } else {
             status = .notFound
             body = Data()
         }
+        var headers = HTTPHeaders([("Content-Length", "\(body.count)")])
+        if let contentRange {
+            headers.add(name: "Content-Range", value: contentRange)
+        }
         let head = HTTPResponseHead(
             version: .http1_1,
             status: status,
-            headers: HTTPHeaders([("Content-Length", "\(body.count)")])
+            headers: headers
         )
         let response = NIOLoopBound((context, head, body), eventLoop: context.eventLoop)
         let requests = self.requests
